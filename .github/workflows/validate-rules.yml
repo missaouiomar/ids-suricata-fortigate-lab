@@ -1,0 +1,23 @@
+name: Valider les regles Suricata
+
+on:
+  push:
+    paths:
+      - "configs/local.rules"
+  pull_request:
+    paths:
+      - "configs/local.rules"
+
+jobs:
+  suricata-rule-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Verifier la syntaxe des regles avec Suricata
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/configs/local.rules:/etc/suricata/rules/local.rules:ro" \
+            jasonish/suricata:7.0.3 \
+            suricata -T -S /etc/suricata/rules/local.rules -l /tmp
