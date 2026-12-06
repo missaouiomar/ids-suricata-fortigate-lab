@@ -1,125 +1,331 @@
-# Network IDS Lab: Suricata behind a FortiGate Firewall
+# 🔐 Network IDS Lab: Suricata Behind a FortiGate Firewall
 
-A hands-on lab that deploys **Suricata** as a network intrusion detection
-system (IDS) behind a **FortiGate-VM** firewall, in an isolated virtual
-network. The lab detects five attack patterns with custom rules mapped to
-**MITRE ATT&CK**, visualizes alerts in a live web dashboard (**EveBox**),
-and demonstrates that firewall policy changes measurably affect what the
-IDS can see.
+![Security](https://img.shields.io/badge/Domain-Network%20Security-blue)
+![IDS](https://img.shields.io/badge/IDS-Suricata-orange)
+![Firewall](https://img.shields.io/badge/Firewall-FortiGate-red)
+![Platform](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Kali-lightgrey)
+![Status](https://img.shields.io/badge/Status-Completed-success)
 
-![Dashboard overview](screenshots/evebox-dashboard.png)
+## 📌 Project Overview
 
-## Why this project
+This project implements a hands-on **Network Intrusion Detection System (NIDS)** using **Suricata** behind a **FortiGate-VM firewall** in an isolated virtual environment.
 
-Most student IDS labs stop at "Suricata detects a ping." This one goes
-further: it puts a real next-gen firewall in the traffic path, shows how
-licensing and virtual networking actually break in practice, and proves
-the detection/filtering relationship with a concrete before/after test —
-the same reasoning a SOC analyst applies when deciding to block a source.
+The laboratory demonstrates how network traffic can be monitored, analyzed, filtered and investigated through a combination of firewall policies, custom IDS detection rules and real-time alert visualization.
 
-## Architecture
+The project includes:
 
-- **port1 ↔ Kali**: attacker network (192.168.56.0/24)
-- **port2 ↔ Ubuntu**: protected network (192.168.57.0/24), where Suricata
-  listens in af-packet mode on `ens37`
-- **port3**: NAT interface, used only to activate the FortiGate's
-  official FortiCloud evaluation license
-- Two firewall policies: policy 1 allows all traffic Kali → Ubuntu;
-  policy 2 (placed first) denies HTTP, used to demonstrate filtering
+- Deployment of Suricata as a Network IDS.
+- Integration with a FortiGate-VM firewall.
+- Five custom detection rules mapped to MITRE ATT&CK techniques.
+- Real-time security alert visualization using EveBox.
+- Firewall filtering experiments with before-and-after comparisons.
+- Incident response procedures for suspicious network activity.
+- Automated Suricata configuration using Bash.
 
-## Detection rules
+## 🎯 Project Objectives
 
-| sid | Rule | Trigger | MITRE ATT&CK |
+- Understand network intrusion detection and firewall filtering.
+- Monitor traffic between attacker and protected networks.
+- Detect suspicious network activities using custom Suricata rules.
+- Analyze security events through EveBox.
+- Understand the relationship between firewall filtering and IDS visibility.
+- Practice basic SOC investigation and incident response procedures.
+
+## 🏗️ Network Architecture
+
+The laboratory uses three virtual networks and three virtual machines.
+
+```mermaid
+flowchart LR
+    K["Kali Linux<br/>Attacker<br/>192.168.56.0/24"]
+    F["FortiGate-VM<br/>Firewall"]
+    U["Ubuntu 24.04<br/>Suricata IDS<br/>192.168.57.0/24"]
+    E["EveBox<br/>Alert Dashboard"]
+    N["NAT Network<br/>License Activation"]
+
+    K -->|"port1"| F
+    F -->|"port2"| U
+    F -->|"port3"| N
+    U --> E
+```
+
+### Network Configuration
+
+| Component | Interface | Network / Address | Role |
 |---|---|---|---|
-| 1000001 | ICMP ping to Ubuntu | any ICMP echo request | T1018 – Remote System Discovery |
-| 1000002 | Access to `/admin-test` | HTTP URI contains `/admin-test` | T1595.002 – Active Scanning (Vulnerability Scanning) |
-| 1000003 | SYN port scan | ≥15 SYN packets / 5s from one source | T1046 – Network Service Discovery |
-| 1000004 | SSH brute force | ≥5 SYN to port 22 / 30s from one source | T1110 – Brute Force |
-| 1000005 | DNS query volume | ≥20 DNS queries / 10s from one source | T1071.004 – Application Layer Protocol (DNS) |
+| Kali Linux | Network interface | 192.168.56.0/24 | Attacker |
+| FortiGate | port1 | 192.168.56.254/24 | Attacker-side interface |
+| FortiGate | port2 | 192.168.57.254/24 | Protected-side interface |
+| Ubuntu | ens37 | Protected network | Suricata monitoring |
+| FortiGate | port3 | DHCP / NAT | Evaluation license activation |
 
-Full rule syntax: [`configs/local.rules`](configs/local.rules).
+**Firewall policies:**
 
-## Firewall filtering demo
+1. Allow traffic from Kali to Ubuntu.
+2. Deny HTTP traffic using a higher-priority firewall policy.
 
-The core result: when the FortiGate denies HTTP traffic, Suricata stops
-seeing it entirely — because the packets never reach the sensor.
+The third interface is used for official FortiCloud evaluation license activation.
 
-| Test | Policy state | HTTP request (`curl /admin-test`) | ICMP (`ping`) | Suricata alert |
+## 🛠️ Technologies & Tools
+
+| Technology | Purpose |
+|---|---|
+| Suricata 7.0.3 | Network intrusion detection |
+| FortiGate-VM | Network firewall and traffic filtering |
+| Kali Linux | Security testing and traffic generation |
+| Ubuntu 24.04 | Suricata host |
+| EveBox | Security alert visualization |
+| VMware Fusion | Virtualization |
+| Wireshark | Network traffic analysis |
+| Bash | Configuration automation |
+| MITRE ATT&CK | Threat technique classification |
+
+## 🚨 Custom IDS Detection Rules
+
+Five custom Suricata rules were implemented to detect suspicious network activity.
+
+| SID | Detection | Trigger | MITRE ATT&CK |
+|---|---|---|---|
+| 1000001 | ICMP Echo Request | ICMP ping | T1018 – Remote System Discovery |
+| 1000002 | HTTP URI Access | Access to `/admin-test` | T1595.002 – Vulnerability Scanning |
+| 1000003 | SYN Port Scan | 15 SYN packets within 5 seconds | T1046 – Network Service Discovery |
+| 1000004 | Repeated SSH Connections | 5 SYN packets to port 22 within 30 seconds | T1110 – Brute Force |
+| 1000005 | DNS Query Volume | 20 DNS queries within 10 seconds | T1071.004 – DNS |
+
+**Important:** These rules detect network indicators and suspicious patterns. They do not independently prove that an account was compromised or that a command-and-control channel exists.
+
+Full rule definitions:
+
+[`configs/local.rules`](configs/local.rules)
+
+## 🧱 Firewall Filtering Demonstration
+
+One of the main experiments demonstrates how firewall policies influence the visibility of an IDS sensor.
+
+Two tests were conducted:
+
+| Test | Firewall policy | HTTP request | ICMP ping | HTTP alerts |
 |---|---|---|---|---|
-| Before blocking | policy "allow" only | succeeds | succeeds | 3 HTTP alerts logged |
-| After blocking | "deny HTTP" policy active | **times out** | still succeeds | **0 new HTTP alerts** |
+| Before filtering | Allow | Successful | Successful | 3 alerts |
+| After filtering | Deny HTTP | Timed out | Successful | 0 new alerts |
 
-This shows the two layers doing complementary jobs: the firewall enforces
-policy, Suricata observes and alerts on what's allowed through.
+### Key Observation
 
-## Live dashboard
+When FortiGate blocks HTTP traffic before it reaches the protected network, Suricata cannot inspect those blocked packets.
 
-Alerts are served in real time through [EveBox](https://evebox.org),
-reading Suricata's `eve.json`. Each alert can be inspected down to the
-flow and protocol level, with the MITRE technique attached as metadata.
+This demonstrates the complementary roles of the two security technologies:
 
-![SSH brute force alert detail](screenshots/evebox-ssh-bruteforce.png)
+- **FortiGate:** Enforces network access policies.
+- **Suricata:** Monitors visible network traffic and generates security alerts.
 
-## Repository layout
+## 📊 Security Monitoring with EveBox
 
-## Reproducing the lab
+EveBox provides a web-based interface for analyzing Suricata alerts.
 
-**Requirements**: VMware Fusion (or any hypervisor), Ubuntu 24.04,
-Kali Linux, a FortiGate-VM evaluation image, Suricata 7.0.3.
+The dashboard reads Suricata's `eve.json` event log and allows investigation of:
 
-1. Build three isolated networks: attacker (Kali + FortiGate port1),
-   protected (Ubuntu + FortiGate port2), and NAT (FortiGate port3 only,
-   used solely for license activation — see **Challenges** below).
-2. Apply the FortiGate reference config: [`configs/fortigate-policies.conf`](configs/fortigate-policies.conf)
-   (interfaces + both firewall policies).
-3. On Ubuntu, install Suricata and run:
-This sets `HOME_NET` to both subnets, installs the rules, disables
-GRO/LRO on the monitored interface, and restarts the service.
-4. Install [EveBox](https://evebox.org) and point it at
-`/var/log/suricata/eve.json`:
-5. From Kali, trigger each rule: `ping`, `curl http://<target>/admin-test`,
-   an SYN scan (`nmap -sS`), repeated SSH connection attempts, and a burst
-   of `dig` queries.
-6. Flip the FortiGate's HTTP-deny policy on/off and repeat step 5 to see
-   the filtering effect described above.
+- Alert signatures.
+- Source and destination IP addresses.
+- Network protocols.
+- Event details.
+- MITRE ATT&CK metadata.
 
-## Challenges solved
+<!-- Future screenshots:
+screenshots/evebox-dashboard.png
+screenshots/evebox-ssh-bruteforce.png
+-->
 
-- **FortiGate evaluation license showing `Invalid`**: an unlicensed
-  FortiGate-VM silently drops all forwarded traffic. Fixed by giving the
-  firewall real internet access and activating the official FortiCloud
-  evaluation trial (not a workaround — the legitimate evaluation path).
-- **Wrong virtual adapter mapping**: VMware Fusion doesn't guarantee that
-  "Network Adapter 1/2/3" in the VM settings map to the firewall's
-  port1/2/3 in that order. Diagnosed by comparing each adapter's MAC
-  address (`get hardware nic portX` on the FortiGate) against Fusion's
-  adapter list, rather than guessing from adapter order.
-- **IP subnet collision**: a custom vmnet was configured with Fusion's
-  own NAT + DHCP enabled, on the same subnet already used for the
-  internal Kali–Ubuntu link — causing one firewall interface to pick up
-  an address meant for another network. Fixed by disabling NAT/DHCP on
-  that vmnet and dedicating it purely to internal lab traffic.
-- **AZERTY keyboard vs. Suricata rule syntax**: the `$` character
-  (needed for `$HOME_NET`) is hard to type reliably on an AZERTY layout
-  inside some terminals; rules were generated with `\x24` / piped output
-  instead of typed inline.
+## ⚙️ Repository Structure
 
-## Limitations and future work
+```text
+ids-suricata-fortigate-lab/
+│
+├── .github/
+│   └── workflows/
+│
+├── configs/
+│   ├── fortigate-policies.conf
+│   └── local.rules
+│
+├── docs/
+│   └── procedure-reponse.md
+│
+├── scripts/
+│   └── setup-suricata.sh
+│
+├── screenshots/              # To be populated
+│
+└── README.md
+```
 
-- Suricata runs in IDS (detect-only) mode; blocking is enforced entirely
-  by the firewall, not by Suricata itself (no `AF_PACKET` inline/IPS
-  mode in this lab).
-- The FortiGate's own traffic logs (allowed/denied) aren't yet correlated
-  with Suricata's alerts in one view. A natural next step is forwarding
-  FortiGate logs via syslog into a lightweight stack (Grafana + Loki) to
-  get a single pane of glass — left out here due to the host machine's
-  memory constraints (8 GB RAM shared across three VMs).
-- Rules are static and signature-based; no anomaly-based or ML detection.
-- Lab traffic only — no validation against real-world attack traffic or
-  a production-scale ruleset beyond Emerging Threats Open.
+## 🚀 Installation & Reproduction
 
-## Author
+### Requirements
 
-Omar Missaoui — Master's student, Network Services and Security
-(ISITCom). Built as an extension of a network security coursework
-project.
+- VMware Fusion or another compatible hypervisor.
+- Ubuntu 24.04.
+- Kali Linux.
+- FortiGate-VM evaluation image.
+- Suricata 7.0.3.
+- EveBox.
+
+### Step 1 – Build the Virtual Network
+
+Create three separate virtual networks:
+
+- Attacker network: Kali Linux connected to FortiGate port1.
+- Protected network: Ubuntu connected to FortiGate port2.
+- NAT network: FortiGate port3, used for license activation.
+
+Verify the virtual adapter-to-interface mapping using MAC addresses.
+
+### Step 2 – Configure FortiGate
+
+Apply the reference configuration manually through the FortiGate CLI.
+
+Configuration file:
+
+[`configs/fortigate-policies.conf`](configs/fortigate-policies.conf)
+
+The configuration defines the network interfaces and the two firewall policies.
+
+### Step 3 – Configure Suricata
+
+Clone the repository on the Ubuntu virtual machine:
+
+```bash
+git clone https://github.com/missaouiomar/ids-suricata-fortigate-lab.git
+cd ids-suricata-fortigate-lab
+```
+
+Run the configuration script:
+
+```bash
+sudo bash scripts/setup-suricata.sh
+```
+
+The script performs the following operations:
+
+- Creates backups of existing Suricata configuration files.
+- Updates `HOME_NET` with the attacker and protected subnets.
+- Installs the custom detection rules.
+- Disables GRO/LRO offloading on the monitored interface.
+- Validates the Suricata configuration.
+- Restarts the Suricata service.
+
+**Note:** The script assumes that the monitored interface is `ens37`. Adapt the interface variable if your environment uses a different name.
+
+### Step 4 – Configure EveBox
+
+Install EveBox and configure it to read:
+
+```text
+/var/log/suricata/eve.json
+```
+
+Verify that Suricata is generating events and that EveBox can display them.
+
+### Step 5 – Generate Test Traffic
+
+From Kali Linux, perform controlled tests inside the isolated laboratory:
+
+| Test | Tool / Command |
+|---|---|
+| ICMP detection | `ping` |
+| HTTP URI detection | `curl http://<target>/admin-test` |
+| SYN scan detection | `nmap -sS` |
+| SSH connection detection | Repeated TCP connection attempts to port 22 |
+| DNS volume detection | Repeated `dig` queries |
+
+Verify the corresponding alerts in EveBox.
+
+### Step 6 – Test Firewall Filtering
+
+Activate and deactivate the HTTP-deny firewall policy.
+
+Repeat the HTTP and ICMP tests and compare the results with the previous experiment.
+
+## 🛡️ Incident Response
+
+An incident response procedure was developed for investigating suspicious network alerts.
+
+The procedure includes:
+
+1. Alert confirmation through EveBox.
+2. Identification of source and destination IP addresses.
+3. Investigation of suspicious network activity.
+4. Verification of the potential impact.
+5. Decision to block suspicious sources through FortiGate when justified.
+6. Incident documentation and follow-up.
+
+Dedicated documentation:
+
+[`docs/procedure-reponse.md`](docs/procedure-reponse.md)
+
+## 🔧 Challenges & Troubleshooting
+
+During implementation, several technical challenges were encountered and resolved.
+
+**1. FortiGate Evaluation License**
+
+The FortiGate evaluation license initially displayed an invalid status, preventing normal traffic forwarding.
+
+Resolution: Provided Internet connectivity and activated the official FortiCloud evaluation trial.
+
+**2. VMware Network Adapter Mapping**
+
+The virtual adapter order did not necessarily correspond to FortiGate interface numbering.
+
+Resolution: Compared MAC addresses using the FortiGate CLI and VMware Fusion configuration.
+
+**3. IP Subnet Collision**
+
+VMware NAT and DHCP settings caused conflicts with the internal virtual network.
+
+Resolution: Disabled NAT/DHCP on the dedicated internal network.
+
+**4. AZERTY Keyboard and Suricata Rules**
+
+Typing special characters such as `$` in Suricata rules was difficult in certain terminal environments.
+
+Resolution: Generated rules using escaped characters and piped output.
+
+## ⚠️ Limitations & Future Improvements
+
+Current limitations:
+
+- Suricata operates in IDS detect-only mode.
+- Firewall filtering is performed by FortiGate.
+- Detection rules are static and signature-based.
+- No machine-learning-based anomaly detection is implemented.
+- FortiGate logs and Suricata alerts are not yet centralized in one dashboard.
+- Testing is limited to controlled laboratory traffic.
+
+Future improvements:
+
+- Integrate FortiGate logs through Syslog.
+- Implement centralized monitoring using Grafana and Loki.
+- Explore Suricata IPS mode.
+- Develop additional detection rules.
+- Improve alert correlation and incident investigation.
+
+## 👨‍💻 Author
+
+**Omar Missaoui**
+
+Master's Student in Network Services and Security  
+ISITCom – Tunisia
+
+Interested in:
+
+- Cybersecurity
+- Network Security
+- Blue Team Operations
+- Security Operations Center (SOC)
+- Intrusion Detection and Prevention
+
+[GitHub Profile](https://github.com/missaouiomar)
+
+---
+
+*Built as a practical network security laboratory to explore intrusion detection, firewall enforcement, security monitoring and incident response.* 🔐
